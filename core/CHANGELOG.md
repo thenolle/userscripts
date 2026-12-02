@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.5] - 2026-12-02
+
+- Add human pacing helpers: `between`, `humanDelay`, `formatDuration`, `humanClick`.
+
 ## [1.0.4] - 2026-11-12
 
 - Added `isFiniteNumber` and `isPositiveNumber` numeric guards.
