@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        LinkedIn Unfollow
 // @namespace   https://github.com/thenolle/userscripts
-// @version     0.1.0
+// @version     0.1.1
 // @description Unfollows your 1st-degree connections one by one (keeps the connection) with human-like pacing.
 // @author      Nolly
 // @license     PolyForm-Strict-1.0.0
