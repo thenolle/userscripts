@@ -1,0 +1,27 @@
+{
+  "name": "linkedin-unfollow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "PolyForm-Strict-1.0.0",
+  "userscript": {
+    "slug": "linkedin-unfollow"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thenolle/userscripts.git",
+    "directory": "linkedin-unfollow"
+  },
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "dev": "bun run scripts/build.ts --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nolly/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "typescript": "^7.0.2"
+  }
+}

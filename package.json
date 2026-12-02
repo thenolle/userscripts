@@ -1,5 +1,11 @@
 {
   "name": "userscripts",
   "private": true,
-  "workspaces": ["core", "core/ai", "ai/perplexity", "ai/chatgpt"]
+  "workspaces": [
+    "core",
+    "core/ai",
+    "ai/perplexity",
+    "ai/chatgpt",
+    "linkedin-unfollow"
+  ]
 }
