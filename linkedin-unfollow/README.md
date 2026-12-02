@@ -1,16 +1,15 @@
 # LinkedIn Unfollow
 
-Unfollows your 1st-degree connections one by one, without removing the connection. Runs in a dedicated popup window with randomized cooldowns, periodic long breaks, an ETA and a persistent history.
+Unfollows your 1st-degree LinkedIn connections one by one, keeping the connection. It runs in a managed popup with randomized cooldowns, long breaks, a persistent history and an ETA.
 
-## Use
+## Install
 
-1. Install the script and open https://www.linkedin.com/ (UI language: French or English).
-2. Allow popups for linkedin.com.
-3. In the floating panel, set the batch limit (start with 2 or 3 to test) and press Start.
-4. Keep the popup window open and visible. Pause and Resume work from any LinkedIn tab.
+Install from the project website once the first release is published.
 
-## Safety
+## Docs
 
-- Pauses on /checkpoint, /authwall, /login and after 3 consecutive failures.
-- Daily cap is set in `src/config.ts`.
-- Automating LinkedIn may violate its terms. Use at your own risk.
+- [Getting started](docs/getting-started.md)
+- [How it works](docs/how-it-works.md)
+- [Troubleshooting](docs/troubleshooting.md)
+
+Automating LinkedIn may violate its terms of service. Use it at your own risk.
