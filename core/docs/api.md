@@ -36,3 +36,10 @@ order: 20
 ## Build
 
 From `@nolly/core/build`: `createHeader(meta)`, `buildUserscript(options)`, `fileNames(slug)`.
+
+### Human pacing
+
+- `between(min, max)`: random integer in a range.
+- `humanDelay(min, max)`: random delay weighted toward the middle of the range.
+- `formatDuration(ms)`: `1h 05m`, `4m 07s` or `12s`.
+- `humanClick(element)`: dispatches pointer and mouse events in the order a real click produces.
