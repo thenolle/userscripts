@@ -20,8 +20,23 @@ export const formatDuration = (ms: number): string => {
 
 /** Dispatches pointer and mouse events in the order a real click produces. */
 export const humanClick = (element: HTMLElement): void => {
-	const init = { bubbles: true, cancelable: true, composed: true, view: window }
-	for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-		element.dispatchEvent(type.startsWith('pointer') ? new PointerEvent(type, init) : new MouseEvent(type, init))
+	const rect = element.getBoundingClientRect()
+	const clientX = Math.round(rect.left + rect.width / 2)
+	const clientY = Math.round(rect.top + rect.height / 2)
+	const base = { bubbles: true, cancelable: true, composed: true, clientX, clientY, button: 0 }
+	const steps: ReadonlyArray<readonly [string, boolean, number]> = [
+		['pointerdown', true, 1],
+		['mousedown', false, 1],
+		['pointerup', true, 0],
+		['mouseup', false, 0],
+		['click', false, 0]
+	]
+	for (const [type, pointer, buttons] of steps) {
+		const init = { ...base, buttons }
+		element.dispatchEvent(
+			pointer
+				? new PointerEvent(type, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true })
+				: new MouseEvent(type, init)
+		)
 	}
 }
