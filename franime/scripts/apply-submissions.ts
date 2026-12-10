@@ -21,6 +21,18 @@ interface Candidate {
 	readonly labels: readonly string[]
 }
 
+interface Eligible {
+	readonly issue: Candidate
+	readonly payload: Json
+	readonly state: State
+	readonly score: number
+	readonly approved: boolean
+	readonly grows: boolean
+	readonly declared: unknown
+	readonly needsApproval: boolean
+	readonly slot: string | null
+}
+
 interface State {
 	readonly isNew: boolean
 	doc: Json
@@ -83,12 +95,27 @@ const candidates = (): Candidate[] => {
 	return list.map((issue) => ({ number: issue.number, body: issue.body, author: issue.author.login, labels: issue.labels.map((label) => label.name) })).sort((a, b) => a.number - b.number)
 }
 
+const ages = new Map<string, boolean>()
+
+const oldEnough = (login: string): boolean => {
+	const known = ages.get(login)
+	if (known !== undefined) return known
+	let ok = false
+	try {
+		ok = (Date.now() - Date.parse(gh(['api', `users/${login}`, '--jq', '.created_at']).trim())) / 86_400_000 >= POLICY.minVoterDays
+	} catch {
+		ok = false
+	}
+	ages.set(login, ok)
+	return ok
+}
+
 const netApprovals = (number: number, author: string): number => {
 	const out = gh(['api', '--paginate', `repos/{owner}/{repo}/issues/${number}/reactions`, '--jq', '.[] | [.user.login, .content] | @tsv'])
 	const byUser = new Map<string, string>()
 	for (const line of out.split('\n')) {
 		const [login, content] = line.split('\t')
-		if (login && content && login !== author) byUser.set(login, content)
+		if (login && content && login !== author && oldEnough(login)) byUser.set(login, content)
 	}
 	let score = 0
 	for (const content of byUser.values()) score += content === '+1' ? 1 : content === '-1' ? -1 : 0
@@ -152,8 +179,15 @@ const allSegments = (doc: Json): Json[] => {
 	return Object.values(segments).flatMap((list) => (Array.isArray(list) ? (list as unknown[]).filter(isRecord) : []))
 }
 
-const addSegment = (doc: Json, ledger: Ledger, episode: number, segment: { id: string; category: string; start: number; end: number; duration?: number }, votes: number, author: string): string | null => {
+const addSegment = (doc: Json, ledger: Ledger, episode: number, segment: { id: string; category: string; start: number; end: number; duration?: number }, votes: number, author: string, force: boolean): string | null => {
 	if (allSegments(doc).some((entry) => entry['id'] === segment.id)) return 'a segment with this id already exists'
+	const current = arr(obj(doc, 'segments'), String(episode))
+	const incumbent = current.findIndex((entry) => isRecord(entry) && entry['category'] === segment.category && !String(entry['id']).startsWith('auto-'))
+	if (incumbent >= 0) {
+		const existing = current[incumbent] as Json
+		if (!force && votes <= Number(existing['votes'] ?? 0)) return 'the current segment has more votes'
+		current.splice(incumbent, 1)
+	}
 	const list = arr(obj(doc, 'segments'), String(episode))
 	list.push({ id: segment.id, category: segment.category, start: segment.start, end: segment.end, votes, ...(segment.duration ? { duration: segment.duration } : {}) })
 	list.sort((a, b) => Number((a as Json)['start']) - Number((b as Json)['start']))
@@ -162,18 +196,18 @@ const addSegment = (doc: Json, ledger: Ledger, episode: number, segment: { id: s
 	return null
 }
 
-const applyOne = (doc: Json, ledger: Ledger, payload: Json, number: number, author: string, score: number): string | null => {
+const applyOne = (doc: Json, ledger: Ledger, payload: Json, number: number, author: string, score: number, force: boolean): string | null => {
 	const data = payload['data'] as Json
 	const episode = payload['episode'] as number
 	switch (payload['type']) {
 		case 'segment': {
 			const duration = Number(data['duration'])
-			return addSegment(doc, ledger, episode, { id: String(data['id']), category: String(data['category']), start: Number(data['start']), end: Number(data['end']), ...(Number.isFinite(duration) ? { duration } : {}) }, Math.max(1, score), author)
+			return addSegment(doc, ledger, episode, { id: String(data['id']), category: String(data['category']), start: Number(data['start']), end: Number(data['end']), ...(Number.isFinite(duration) ? { duration } : {}) }, Math.max(1, score), author, force)
 		}
 		case 'timestamps': {
 			for (const kind of Object.keys(data)) {
 				const window = data[kind] as Json
-				const error = addSegment(doc, ledger, episode, { id: `ts-${episode}-${kind}-${number}`, category: kind, start: Number(window['start']), end: Number(window['end']) }, Math.max(1, score), author)
+				const error = addSegment(doc, ledger, episode, { id: `ts-${episode}-${kind}-${number}`, category: kind, start: Number(window['start']), end: Number(window['end']) }, Math.max(1, score), author, force)
 				if (error) return error
 			}
 			return null
@@ -278,7 +312,8 @@ const deriveDefaults = (doc: Json): void => {
 const run = (): void => {
 	const index = JSON.parse(readFileSync(join(DB_DIR, 'index.json'), 'utf8')) as Json
 	const states = new Map<number, State>()
-	const applied: { number: number; message: string }[] = []
+	const results: { number: number; status: 'applied' | 'superseded'; message: string }[] = []
+	const eligible: Eligible[] = []
 	for (const issue of candidates()) {
 		const approved = issue.labels.includes('data-approved')
 		if (issue.labels.includes('data-rejected') || (issue.labels.includes('data-edited') && !approved)) continue
@@ -295,9 +330,21 @@ const run = (): void => {
 		const needsApproval = isContent || state.isNew || grows
 		const score = needsApproval ? netApprovals(issue.number, issue.author) : 0
 		if (needsApproval && !approved && score < POLICY.approvals) continue
+		const data = payload['data'] as Json
+		const slot = payload['type'] === 'segment' ? `${animeId}|${String(payload['episode'])}|${String(data['category'])}` : payload['type'] === 'filler' ? `${animeId}|${String(payload['episode'])}|filler` : null
+		eligible.push({ issue, payload, state, score, approved, grows, declared, needsApproval, slot })
+	}
+	eligible.sort((a, b) => b.score - a.score || a.issue.number - b.issue.number)
+	const won = new Set<string>()
+	for (const item of eligible) {
+		const { issue, payload, state, score, approved, grows, declared, needsApproval, slot } = item
+		if (slot && won.has(slot)) {
+			results.push({ number: issue.number, status: 'superseded', message: 'Another submission for the same segment received more approvals and was applied.' })
+			continue
+		}
 		const draft = structuredClone(state.doc)
 		const ledger = structuredClone(state.ledger)
-		const error = applyOne(draft, ledger, payload, issue.number, issue.author, score)
+		const error = applyOne(draft, ledger, payload, issue.number, issue.author, score, approved)
 		if (error) {
 			console.log(`Skipping #${issue.number}: ${error}.`)
 			continue
@@ -312,8 +359,13 @@ const run = (): void => {
 		state.doc = draft
 		state.ledger = ledger
 		state.dirty = true
-		const message = state.isNew ? `Approved with a net score of ${score}. The anime entry was created and the submission applied.` : needsApproval ? `Approved with a net score of ${score} and applied to the database.` : 'Vote counted and applied to the database.'
-		applied.push({ number: issue.number, message })
+		if (slot) won.add(slot)
+		const message = state.isNew
+			? `Approved with a net score of ${score}. The anime entry was created and the submission applied.`
+			: needsApproval
+				? `Approved with a net score of ${score} and applied to the database.`
+				: 'Vote counted and applied to the database.'
+		results.push({ number: issue.number, status: 'applied', message })
 	}
 	for (const [animeId, state] of states) {
 		if (!state.dirty) continue
@@ -334,11 +386,11 @@ const run = (): void => {
 		}
 		index['updated_at'] = today
 	}
-	if (applied.length) writeFileSync(join(DB_DIR, 'index.json'), `${JSON.stringify(index, null, 2)}\n`)
-	writeFileSync('applied.json', JSON.stringify(applied))
-	writeFileSync('applied.md', `Applies ${applied.length} community submission(s): ${applied.map((entry) => `#${entry.number}`).join(', ')}.\n`)
-	if (process.env['GITHUB_OUTPUT']) appendFileSync(process.env['GITHUB_OUTPUT'], `count=${applied.length}\n`)
-	console.log(`Applied ${applied.length} submission(s).`)
+	if (results.length) writeFileSync(join(DB_DIR, 'index.json'), `${JSON.stringify(index, null, 2)}\n`)
+	writeFileSync('applied.json', JSON.stringify(results))
+	writeFileSync('applied.md', `Applies ${results.length} community submission(s): ${results.map((entry) => `#${entry.number}`).join(', ')}.\n`)
+	if (process.env['GITHUB_OUTPUT']) appendFileSync(process.env['GITHUB_OUTPUT'], `count=${results.length}\n`)
+	console.log(`Processed ${results.length} submission(s).`)
 }
 
 run()

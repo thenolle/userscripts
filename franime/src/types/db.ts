@@ -18,6 +18,15 @@ export type SegmentCategory = (typeof SEGMENT_CATEGORIES)[number]
 export const SEGMENT_MODES = ['auto', 'manual', 'seekbar', 'off'] as const
 export type SegmentMode = (typeof SEGMENT_MODES)[number]
 
+export const SEGMENT_LIMITS: Readonly<Record<SegmentCategory, { min: number; max: number }>> = {
+	recap: { min: 5, max: 300 },
+	intro: { min: 10, max: 200 },
+	outro: { min: 10, max: 360 },
+	preview: { min: 5, max: 120 },
+	eyecatch: { min: 3, max: 30 },
+	post_credits: { min: 5, max: 240 }
+}
+
 export interface Segment {
 	readonly id: string
 	readonly category: SegmentCategory
