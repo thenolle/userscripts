@@ -33,10 +33,11 @@ export class Session {
 	private readonly prefsBucket: Bucket<Record<string, string[]>>
 	private readonly fillerBucket: Bucket<Record<string, EpisodeType>>
 	private readonly sentBucket: Bucket<{ at: number[]; prints: string[] }>
-	private merged: AnimeData | null = null
-	private mergedKey = ''
 	private readonly localBucket: Bucket<Record<string, Segment[]>>
 	private readonly hiddenBucket: Bucket<string[]>
+	private readonly watchedBucket: Bucket<Record<string, number[]>>
+	private merged: AnimeData | null = null
+	private mergedKey = ''
 	private loadedId: number | null = null
 	private current: AnimeData | null = null
 	private state: DataStatus = 'idle'
@@ -49,8 +50,35 @@ export class Session {
 		this.sentBucket = context.storage.bucket<{ at: number[]; prints: string[] }>('sent-log', { at: [], prints: [] })
 		this.localBucket = context.storage.bucket<Record<string, Segment[]>>('local-segments', {})
 		this.hiddenBucket = context.storage.bucket<string[]>('hidden-segments', [])
+		this.watchedBucket = context.storage.bucket<Record<string, number[]>>('watched', {})
 		this.database = new Database(context.storage, context.logger, () => this.settings().ttlHours * 3_600_000)
 		this.bridge = new Bridge(context.logger, (skipFillers) => { this.goNext(skipFillers) }, (id) => this.hideSegment(id))
+	}
+
+	watched(animeId: number): ReadonlySet<number> {
+		return new Set(this.watchedBucket.get()[String(animeId)] ?? [])
+	}
+
+	watchedCount(animeId: number): number {
+		return this.watched(animeId).size
+	}
+
+	clearWatched(animeId: number): void {
+		this.watchedBucket.update((all) => {
+			const next = { ...all }
+			delete next[String(animeId)]
+			return next
+		})
+		this.context.requestUpdate()
+	}
+
+	trackProgress(page: PageState, episode: number): void {
+		const snapshot = this.bridge.snapshot()
+		if (!snapshot.connected || snapshot.episode !== episode || snapshot.duration < 60 || snapshot.time / snapshot.duration < 0.9) return
+		const key = String(page.animeId)
+		if ((this.watchedBucket.get()[key] ?? []).includes(episode)) return
+		this.watchedBucket.update((all) => ({ ...all, [key]: [...(all[key] ?? []), episode].sort((a, b) => a - b) }))
+		this.context.requestUpdate()
 	}
 
 	segmentsFor(page: PageState, episode: number): Segment[] {

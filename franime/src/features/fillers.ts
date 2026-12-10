@@ -15,15 +15,18 @@ const CSS = `
 .fc-badge.fc-filler{background:#dc2626}
 .fc-badge.fc-mixed{background:#d97706}
 .fc-badge.fc-anime_canon{background:#2563eb}
+[data-fc-watched] img{filter:grayscale(.7) brightness(.75)}
+[data-fc-watched]::after{content:"✓ Watched";position:absolute;top:152px;left:8px;z-index:20;padding:2px 8px;border-radius:999px;background:rgba(17,24,39,.85);color:#d1d5db;font:600 11px/1.4 system-ui,sans-serif;pointer-events:none}
 `
 
 const LABELS: Readonly<Partial<Record<EpisodeType, string>>> = { filler: 'Filler', mixed: 'Mixed', anime_canon: 'Anime Canon' }
 const SUFFIXES: Readonly<Partial<Record<EpisodeType, string>>> = { filler: ' · Filler', mixed: ' · Mixed', anime_canon: ' · Anime Canon' }
+const NO_EPISODES: ReadonlySet<number> = new Set()
 
 export class FillerFeature extends Feature {
 	readonly id = 'fillers'
 	readonly name = 'Filler highlighting'
-	readonly description = 'Badges filler episodes and offers a one-click skip to the next canon episode.'
+	readonly description = 'Badges filler episodes, marks watched ones and offers a one-click skip to the next canon episode.'
 	private banner: Banner | null = null
 	private dismissed = ''
 
@@ -51,21 +54,25 @@ export class FillerFeature extends Feature {
 		this.session.sync()
 		const data = this.session.data()
 		const settings = this.session.settings()
-		if (settings.showBadges) this.badgeCards(data)
+		const page = readPage()
+		const watched = settings.trackWatched && page ? this.session.watched(page.animeId) : NO_EPISODES
+		if (settings.showBadges || watched.size) this.decorateCards(data, settings.showBadges, watched, page?.animeId ?? null)
 		else this.clearCards()
-		if (settings.badgeSelect) this.badgeSelect(data)
+		if (settings.badgeSelect) this.decorateSelect(data, watched)
 		else this.clearSelect()
 		this.syncBanner(data, settings.showBanner)
 	}
 
-	private badgeCards(data: AnimeData | null): void {
+	private decorateCards(data: AnimeData | null, showBadges: boolean, watched: ReadonlySet<number>, animeId: number | null): void {
 		for (const anchor of queryAll<HTMLAnchorElement>(CONFIG.cardSelector)) {
 			const card = anchor.closest<HTMLElement>('.episode-card, button, li') ?? anchor.parentElement
 			if (!card) continue
 			const url = safeUrl(anchor.getAttribute('href'))
 			const episode = Number(url?.searchParams.get('ep'))
-			const sameAnime = data !== null && url?.searchParams.get('anime_id') === String(data.animeId)
-			this.applyBadge(card, sameAnime ? episodeType(data, episode) : null)
+			const sameAnime = animeId !== null && url?.searchParams.get('anime_id') === String(animeId)
+			this.applyBadge(card, showBadges && sameAnime && data ? episodeType(data, episode) : null)
+			const isWatched = sameAnime && watched.has(episode)
+			if (isWatched !== card.hasAttribute('data-fc-watched')) card.toggleAttribute('data-fc-watched', isWatched)
 		}
 	}
 
@@ -83,16 +90,17 @@ export class FillerFeature extends Feature {
 
 	private clearCards(): void {
 		for (const badge of queryAll('.fc-badge')) badge.remove()
+		for (const card of queryAll('[data-fc-watched]')) card.removeAttribute('data-fc-watched')
 	}
 
-	private badgeSelect(data: AnimeData | null): void {
+	private decorateSelect(data: AnimeData | null, watched: ReadonlySet<number>): void {
 		const select = readEpisodeSelect()
 		if (!select) return
 		for (const option of select.options) {
-			const type = data ? episodeType(data, Number(option.value)) : null
-			const suffix = type ? SUFFIXES[type] : undefined
-			if (suffix) {
-				const label = `${option.value}${suffix}`
+			const episode = Number(option.value)
+			const type = data ? episodeType(data, episode) : null
+			const label = `${option.value}${(type ? SUFFIXES[type] : undefined) ?? ''}${watched.has(episode) ? ' ✓' : ''}`
+			if (label !== option.value) {
 				if (option.label !== label) option.label = label
 				option.setAttribute('data-fc-label', '')
 			} else if (option.hasAttribute('data-fc-label')) {

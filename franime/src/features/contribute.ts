@@ -48,6 +48,8 @@ export class ContributeFeature extends Feature {
 				const page = readPage()
 				if (page && page.episode !== null) session.addLocalFiller(page.animeId, page.episode, type)
 			},
+			watchedCount: (animeId) => session.watchedCount(animeId),
+			clearWatched: (animeId) => session.clearWatched(animeId),
 		})
 	}
 

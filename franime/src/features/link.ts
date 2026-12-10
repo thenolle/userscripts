@@ -37,6 +37,7 @@ export class LinkFeature extends Feature {
 			return
 		}
 		const settings = this.session.settings()
+		if (settings.trackWatched) this.session.trackProgress(page, page.episode)
 		const config: PlayerConfig = {
 			episode: page.episode,
 			lang: page.lang,

@@ -132,7 +132,14 @@ export class EngineFeature extends Feature {
 		const video = this.video
 		if (!video) return
 		this.lastSent = Date.now()
-		this.channel.send({ type: 'TIME', time: finite(video.currentTime), duration: finite(video.duration), paused: video.paused, ended: video.ended })
+		this.channel.send({
+			type: 'TIME',
+			episode: this.config?.episode ?? 0,
+			time: finite(video.currentTime),
+			duration: finite(video.duration),
+			paused: video.paused,
+			ended: video.ended
+		})
 	}
 
 	private seekPlayer(time: number): void {

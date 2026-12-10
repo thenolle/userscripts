@@ -18,6 +18,7 @@ order: 10
 - **Best player:** the recommended host is shown under the player picker, starred in the open list, and can be selected automatically.
 - **Segments:** recaps, intros, outros and previews are marked on the seek bar and can be skipped. See [Segments](../segments/).
 - **Auto-next:** a cancellable five-second countdown starts at the outro or when the video ends.
+- **Watched marks:** episodes you have played to 90% are dimmed in the lists and marked ✓ in the episode picker. This stays on your device, and Settings can turn it off or clear it.
 
 ## Contributing from the panel
 
