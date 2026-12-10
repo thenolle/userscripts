@@ -1,4 +1,4 @@
-import { EPISODE_TYPES, LANGS, QUALITIES, SUBMISSION_TYPES, WINDOW_KINDS, SEGMENT_CATEGORIES } from './types/db'
+import { EPISODE_TYPES, LANGS, QUALITIES, SUBMISSION_TYPES, WINDOW_KINDS, SEGMENT_CATEGORIES, SEGMENT_LIMITS } from './types/db'
 
 export const HOST_RE = /^[a-z0-9][a-z0-9._-]{1,39}$/
 export const SEGMENT_ID_RE = /^[a-z0-9-]{4,40}$/
@@ -246,6 +246,13 @@ export const validateSubmission = (payload: unknown, knownEpisodeCount: number |
 		checkSubmissionWindow(data, 'segment', errs)
 		const duration = data['duration']
 		if (duration !== undefined && !(isNum(duration) && duration >= 30 && duration <= MAX_SECONDS)) errs.push('data.duration must be between 30 and 21600 seconds.')
+		const category = data['category']
+		const start = data['start']
+		const end = data['end']
+		if (isOneOf(SEGMENT_CATEGORIES, category) && isNum(start) && isNum(end)) {
+			const limits = SEGMENT_LIMITS[category]
+			if (end - start < limits.min || end - start > limits.max) errs.push(`A ${category} segment must last between ${limits.min} and ${limits.max} seconds.`)
+		}
 	} else if (type === 'segment_vote') {
 		const id = data['segment_id']
 		if (typeof id !== 'string' || !SEGMENT_ID_RE.test(id)) errs.push('data.segment_id is invalid.')
@@ -264,4 +271,22 @@ export const validateNewAnime = (payload: unknown): string[] => {
 	const source = payload['source_url']
 	if (typeof source !== 'string' || !source.includes(`anime_id=${String(payload['anime_id'])}`)) errs.push('A new anime needs a source_url that contains its anime_id.')
 	return errs
+}
+
+export const fingerprint = (payload: unknown): string => {
+	if (!isRecord(payload) || !isRecord(payload['data'])) return ''
+	const data = payload['data']
+	const core = [payload['type'], payload['anime_id'], payload['episode'], payload['lang'] ?? null]
+	switch (payload['type']) {
+		case 'segment':
+			return [...core, data['category'], Math.round(Number(data['start'])), Math.round(Number(data['end']))].join('|')
+		case 'segment_vote':
+			return [...core, data['segment_id'], data['vote']].join('|')
+		case 'filler':
+			return [...core, data['type']].join('|')
+		case 'best_player':
+			return [...core, data['host']].join('|')
+		default:
+			return JSON.stringify([...core, data])
+	}
 }

@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isRecord, validateAnimeDoc, validateIndexDoc, validateSubmission, validateNewAnime } from '../src/validation'
+import { spamProblems } from './spam'
 import { POLICY } from './policy'
 import { join } from 'node:path'
 
@@ -66,7 +67,7 @@ const runDb = (): void => {
 const runIssue = (): void => {
 	const errs: string[] = []
 	const eventPath = process.env['GITHUB_EVENT_PATH']
-	const event = eventPath ? (JSON.parse(readFileSync(eventPath, 'utf8')) as { issue?: { body?: string | null } }) : {}
+	const event = eventPath ? (JSON.parse(readFileSync(eventPath, 'utf8')) as { issue?: { body?: string | null; number?: number; user?: { login?: string }; author_association?: string } }) : {}
 	const body = String(event.issue?.body ?? '')
 	const match = /###\s*Submission payload\s*```(?:json)?\s*([\s\S]*?)```/i.exec(body)
 	let payload: unknown = null
@@ -88,6 +89,8 @@ const runIssue = (): void => {
 		isNew = known === null
 		errs.push(...validateSubmission(payload, known))
 		if (isNew) errs.push(...validateNewAnime(payload))
+		const issue = event.issue
+		if (!errs.length && issue?.user?.login && typeof issue.number === 'number') errs.push(...spamProblems(payload, issue.user.login, issue.author_association ?? '', issue.number))
 	}
 	const ok = errs.length === 0
 	const type = isRecord(payload) ? payload['type'] : null
