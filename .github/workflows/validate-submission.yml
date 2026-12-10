@@ -1,0 +1,53 @@
+name: Validate anime data
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  pull_request:
+    paths:
+      - "franime/db/**"
+      - "franime/scripts/validate-submission.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-anime-data-${{ github.event.issue.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate database files
+        run: node franime/scripts/validate-submission.mjs db
+
+  submission:
+    if: github.event_name == 'issues' && contains(github.event.issue.labels.*.name, 'anime-data')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate payload
+        id: validate
+        run: node franime/scripts/validate-submission.mjs issue
+      - name: Report result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          VALID: ${{ steps.validate.outputs.valid }}
+        run: |
+          gh label create data-valid --color 0E8A16 --description "Submission passed validation" --force
+          gh label create data-invalid --color D93F0B --description "Submission failed validation" --force
+          if [ "$VALID" = "true" ]; then
+            gh issue edit "$ISSUE_NUMBER" --add-label data-valid --remove-label data-invalid || true
+          else
+            gh issue edit "$ISSUE_NUMBER" --add-label data-invalid --remove-label data-valid || true
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body-file validation-result.md --edit-last \
+            || gh issue comment "$ISSUE_NUMBER" --body-file validation-result.md

@@ -10,6 +10,7 @@ By submitting a pull request, issue attachment or prompt, you confirm that you w
 
 - **Bug reports and ideas:** use the issue forms.
 - **Community prompts:** use the "Prompt submission" form, or open a pull request that adds an entry to `ai/perplexity/prompts/library.json`. Both Better Perplexity and Better ChatGPT load that file.
+- **Anime data (franime):** use the "Anime data submission" form, or open a pull request that edits `franime/db/index.json` and `franime/db/animes/<anime_id>.json`. The `Validate anime data` workflow checks both.
 - **Code:** open an issue first for anything larger than a small fix.
 
 ## Repository layout
@@ -20,6 +21,7 @@ By submitting a pull request, issue attachment or prompt, you confirm that you w
 | `core/ai`       | `@nolly/ai`            | Everything shared by AI-chat userscripts: kits, UI and the features themselves |
 | `ai/perplexity` | `@nolly/ai-perplexity` | Better Perplexity                                                              |
 | `ai/chatgpt`    | `@nolly/ai-chatgpt`    | Better ChatGPT                                                                 |
+| `franime/`      | Franime Companion      | Standalone userscript for franime.fr plus its community database in `db/`      |
 
 Each script declares its release slug in `package.json` under `userscript.slug`. The slug names its tags (`<slug>-v<version>`) and its folder on the `dist` branch.
 
@@ -42,7 +44,7 @@ Install the file in `dist/` in your userscript manager to test. Start a new site
 
 ## Code style
 
-- TypeScript, no semicolons, single quotes, no inline comments, TSDoc on public APIs.
+- TypeScript, no semicolons, single quotes, no inline comments, TSDoc on public APIs. The standalone `franime/` script is plain JavaScript with the same style rules.
 - One folder per feature under `core/ai/src/features`, extending `Feature` from `@nolly/core`.
 - Site code must not duplicate shared code: if two sites need it, it belongs in `core/ai`.
 - No runtime dependencies.
