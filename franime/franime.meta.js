@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        FRAnime Companion
 // @namespace   https://github.com/thenolle/userscripts
-// @version     0.1.0
+// @version     0.1.1
 // @description Filler badges, best-player recommendations, skip buttons and cancellable auto-next for franime.fr, backed by a community database on GitHub.
 // @author      Nolly
 // @license     PolyForm-Strict-1.0.0
