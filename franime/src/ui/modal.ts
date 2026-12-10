@@ -35,6 +35,8 @@ export interface ModalActions {
 	readonly reviewed: () => { start: number; end: number } | null
 	readonly clearReview: () => void
 	readonly addLocalFiller: (type: EpisodeType) => void
+	readonly watchedCount: (animeId: number) => number
+	readonly clearWatched: (animeId: number) => void
 }
 
 interface Pane {
@@ -67,7 +69,8 @@ const BOOLEANS: readonly (readonly [BooleanSettingKey, string])[] = [
 	['showBanner', 'Show the filler banner'],
 	['autoSwitchPlayer', 'Auto-select the best player'],
 	['autoNext', 'Auto-next with a cancellable countdown'],
-	['autoSkipFillers', 'Skip filler episodes when going to the next one']
+	['autoSkipFillers', 'Skip filler episodes when going to the next one'],
+	['trackWatched', 'Mark episodes as watched at 90% (this device only)'],
 ]
 
 const TYPE_LABELS: Readonly<Record<EpisodeType, string>> = {
@@ -422,6 +425,16 @@ export class Modal {
 				actions.patchSettings({ modes })
 			})
 			element.append(h('div', { class: 'row' }, h('span', { class: 'lbl', text: SEGMENT_LABELS[id] }), select))
+		}
+		const watchedPage = actions.page()
+		if (watchedPage) {
+			const count = h('span', { class: 'muted', text: `Watched on this device: ${actions.watchedCount(watchedPage.animeId)} episode(s) of this anime` })
+			const clear = h('button', { text: 'Clear watched' })
+			clear.addEventListener('click', () => {
+				actions.clearWatched(watchedPage.animeId)
+				count.textContent = 'Watched on this device: 0 episode(s) of this anime'
+			})
+			element.append(h('div', { class: 'row' }, count, clear))
 		}
 		const token = h('input', { attrs: { type: 'password', placeholder: 'ghp_… (optional)', autocomplete: 'off' } })
 		token.value = actions.token()

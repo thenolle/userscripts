@@ -21,9 +21,9 @@ export type ParentMessage =
 	| { readonly type: 'SEEK'; readonly time: number }
 	| { readonly type: 'REVIEW'; readonly start: number; readonly end: number }
 
-export type FrameMessage =
+	export type FrameMessage =
 	| { readonly type: 'PONG' }
-	| { readonly type: 'TIME'; readonly time: number; readonly duration: number; readonly paused: boolean; readonly ended: boolean }
+	| { readonly type: 'TIME'; readonly episode: number; readonly time: number; readonly duration: number; readonly paused: boolean; readonly ended: boolean }
 	| { readonly type: 'NEXT'; readonly skipFillers: boolean }
 	| { readonly type: 'HIDE'; readonly id: string }
 	| { readonly type: 'REVIEWED'; readonly start: number; readonly end: number }
@@ -82,5 +82,5 @@ export const isFrameMessage = (value: unknown): value is FrameMessage => {
 	if (value['type'] === 'NEXT') return typeof value['skipFillers'] === 'boolean'
 	if (value['type'] === 'REVIEWED') return isNum(value['start']) && isNum(value['end'])
 	if (value['type'] === 'HIDE') return typeof value['id'] === 'string' && value['id'].length <= 60
-	return value['type'] === 'TIME' && isNum(value['time']) && isNum(value['duration']) && typeof value['paused'] === 'boolean' && typeof value['ended'] === 'boolean'
+	return value['type'] === 'TIME' && isInt(value['episode'], 0, 5_000) && isNum(value['time']) && isNum(value['duration']) && typeof value['paused'] === 'boolean' && typeof value['ended'] === 'boolean'
 }

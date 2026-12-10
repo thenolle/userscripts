@@ -9,9 +9,18 @@ export interface PlayerSnapshot {
 	readonly paused: boolean
 	readonly ended: boolean
 	readonly updatedAt: number
+	readonly episode: number
 }
 
-const EMPTY: PlayerSnapshot = { connected: false, time: 0, duration: 0, paused: true, ended: false, updatedAt: 0 }
+const EMPTY: PlayerSnapshot = {
+	connected: false,
+	time: 0,
+	duration: 0,
+	paused: true,
+	ended: false,
+	updatedAt: 0,
+	episode: 0,
+}
 
 const createNonce = (): string => (typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`)
 
@@ -27,7 +36,7 @@ export class Bridge {
 		private readonly logger: Logger,
 		private readonly onNext: (skipFillers: boolean) => void,
 		private readonly onHide: (id: string) => void
-	) {}
+	) { }
 
 	start(): Teardown {
 		window.addEventListener('message', this.onMessage)
@@ -114,7 +123,7 @@ export class Bridge {
 			this.sendConfig()
 		} else if (message.type === 'TIME') {
 			this.ready = true
-			this.state = { connected: true, time: message.time, duration: message.duration, paused: message.paused, ended: message.ended, updatedAt: Date.now() }
+			this.state = { connected: true, episode: message.episode, time: message.time, duration: message.duration, paused: message.paused, ended: message.ended, updatedAt: Date.now() }
 		} else if (message.type === 'REVIEWED') {
 			this.reviewDone = { start: message.start, end: message.end }
 		} else if (message.type === 'HIDE') {

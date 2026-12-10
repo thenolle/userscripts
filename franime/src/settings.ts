@@ -10,6 +10,7 @@ export interface Settings {
 	readonly autoNext: boolean
 	readonly autoSkipFillers: boolean
 	readonly ttlHours: number
+	readonly trackWatched: boolean
 }
 
 export type BooleanSettingKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
@@ -22,7 +23,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	modes: DEFAULT_MODES,
 	autoNext: true,
 	autoSkipFillers: false,
-	ttlHours: 6
+	ttlHours: 6,
+	trackWatched: true,
 }
 
 export type PlayerPrefs = Readonly<Record<Lang, readonly string[]>>
