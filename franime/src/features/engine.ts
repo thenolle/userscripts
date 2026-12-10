@@ -24,6 +24,7 @@ export class EngineFeature extends Feature {
 	private readonly videoScope = new Scope()
 	private readonly skipped = new Set<string>()
 	private readonly hidden = new Set<string>()
+	private review: { start: number; end: number; phase: 'lead' | 'after'; startedAt: number } | null = null
 	private video: HTMLVideoElement | null = null
 	private config: PlayerConfig | null = null
 	private overlay: Overlay | null = null
@@ -41,7 +42,8 @@ export class EngineFeature extends Feature {
 		this.channel = new FrameChannel({
 			onPing: () => this.sendTime(),
 			onConfig: (config) => this.applyConfig(config),
-			onSeek: (time) => this.seekPlayer(time)
+			onSeek: (time) => this.seekPlayer(time),
+			onReview: (start, end) => this.startReview(start, end),
 		})
 	}
 
@@ -169,6 +171,36 @@ export class EngineFeature extends Feature {
 		)
 	}
 
+		private startReview(start: number, end: number): void {
+		if (!this.video) return
+		this.review = { start, end, phase: 'lead', startedAt: Date.now() }
+		this.seekPlayer(Math.max(0, start - 3))
+	}
+
+	private runReview(video: HTMLVideoElement): boolean {
+		const review = this.review
+		if (!review) return false
+		if (Date.now() - review.startedAt > 60_000) {
+			this.review = null
+			return false
+		}
+		const time = video.currentTime
+		if (review.phase === 'lead') {
+			if (time >= review.start - 0.2) {
+				review.phase = 'after'
+				const atEnd = Number.isFinite(video.duration) && review.end >= video.duration - 1
+				video.currentTime = atEnd ? video.duration : review.end
+			}
+			return true
+		}
+		if (video.ended || time >= review.end + 3) {
+			video.pause()
+			this.channel.send({ type: 'REVIEWED', start: review.start, end: review.end })
+			this.review = null
+		}
+		return true
+	}
+
 	private evaluate(): void {
 		const video = this.video
 		const config = this.config
@@ -176,6 +208,7 @@ export class EngineFeature extends Feature {
 			this.overlay?.showSkip(null)
 			return
 		}
+		if (this.runReview(video)) return
 		const duration = video.duration
 		const time = video.currentTime
 		const all = resolveAll(config.segments.filter((segment) => !this.hidden.has(segment.id)), duration)
