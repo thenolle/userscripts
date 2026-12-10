@@ -13,6 +13,7 @@ Small, focused userscripts by [Nolly](https://github.com/thenolle). Each lives i
 | **AI Core** | 0.2.5 | Platform-agnostic building blocks for AI-chat userscripts such as Better Perplexity and Better ChatGPT. It sits on top of @nolly/core. | [Docs](https://thenolle.github.io/userscripts/core-ai/) · [Source](https://github.com/thenolle/userscripts/tree/master/core/ai) |
 | **Better ChatGPT** | 1.3.0 | A modular userscript that adds the missing parts of ChatGPT: limits at a glance, better code blocks, long-message handling, a prompt library, batch runs and real exports. | [Install](https://raw.githubusercontent.com/thenolle/userscripts/dist/better-chatgpt/better-chatgpt.user.js) · [Docs](https://thenolle.github.io/userscripts/better-chatgpt/) |
 | **Better Perplexity** | 1.3.0 | A modular userscript that adds the missing parts of the Perplexity web app: reliable usage tracking, better code blocks, long-message handling, a prompt library, batch runs and real exports. | [Install](https://raw.githubusercontent.com/thenolle/userscripts/dist/better-perplexity/better-perplexity.user.js) · [Docs](https://thenolle.github.io/userscripts/better-perplexity/) |
+| **FRAnime Companion** | 0.1.0 | A userscript for franime.fr that adds filler badges, a best-player recommendation, SponsorBlock-style segments (recap, intro, outro, preview) with seek-bar markers and skipping, and a cancellable a… | [Install](https://raw.githubusercontent.com/thenolle/userscripts/dist/franime/franime.user.js) · [Docs](https://thenolle.github.io/userscripts/franime/) |
 | **LinkedIn Unfollow** | 0.1.1 | Unfollows your 1st-degree LinkedIn connections one by one, keeping the connection. It runs in a managed popup with randomized cooldowns, long breaks, a persistent history and an ETA. | [Install](https://raw.githubusercontent.com/thenolle/userscripts/dist/linkedin-unfollow/linkedin-unfollow.user.js) · [Docs](https://thenolle.github.io/userscripts/linkedin-unfollow/) |
 | **Userscript Core** | 1.0.6 | Shared runtime, utilities and build tooling for every userscript in this repository. Write features, not plumbing. | [Docs](https://thenolle.github.io/userscripts/core/) · [Source](https://github.com/thenolle/userscripts/tree/master/core) |
 
@@ -77,6 +78,18 @@ Guides:
 - [Architecture](https://thenolle.github.io/userscripts/better-perplexity/architecture/): How Better Perplexity is built on the shared packages.
 - [Troubleshooting](https://thenolle.github.io/userscripts/better-perplexity/troubleshooting/): Fixes for missing buttons, wrong usage numbers, failed exports and update problems.
 - [Quota Insights migration](https://thenolle.github.io/userscripts/better-perplexity/quota-insights/): Quota Insights is now part of Usage Quota V2.
+
+### FRAnime Companion
+
+A userscript for franime.fr that adds filler badges, a best-player recommendation, SponsorBlock-style segments (recap, intro, outro, preview) with seek-bar markers and skipping, and a cancellable a…
+
+[Install](https://raw.githubusercontent.com/thenolle/userscripts/dist/franime/franime.user.js) · [Documentation](https://thenolle.github.io/userscripts/franime/) · [Changelog](https://thenolle.github.io/userscripts/franime/changelog/) · [Source](https://github.com/thenolle/userscripts/tree/master/franime)
+
+Guides:
+
+- [Getting started](https://thenolle.github.io/userscripts/franime/getting-started/): Install FRAnime Companion and learn what it adds to franime.fr.
+- [Segments](https://thenolle.github.io/userscripts/franime/segments/): Skip recaps, intros, outros and previews, and see them on the seek bar.
+- [Community database](https://thenolle.github.io/userscripts/franime/community-database/): How submissions are validated, approved and applied to the database.
 
 ### LinkedIn Unfollow
 
