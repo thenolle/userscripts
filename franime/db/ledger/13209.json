@@ -1,6 +1,10 @@
 {
-  "submitters": {},
-  "base": {},
+  "submitters": {
+    "s-085cc35b9c": "thenolle"
+  },
+  "base": {
+    "s-085cc35b9c": 1
+  },
   "segmentVotes": {},
   "playerVotes": {
     "vf": {

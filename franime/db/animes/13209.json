@@ -35,6 +35,16 @@
     ]
   },
   "segments": {
+    "30": [
+      {
+        "id": "s-085cc35b9c",
+        "category": "outro",
+        "start": 1225.1,
+        "end": 1371.1,
+        "votes": 1,
+        "duration": 1371.1
+      }
+    ],
     "*": []
   },
   "timestamps": {
