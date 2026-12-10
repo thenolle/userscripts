@@ -31,7 +31,7 @@
     },
     "core": {
       "name": "@nolly/core",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "devDependencies": {
         "@types/bun": "^1.4.5",
         "typescript": "^7.0.2",
@@ -48,9 +48,20 @@
         "typescript": "^7.0.2",
       },
     },
+    "franime": {
+      "name": "franime",
+      "version": "0.1.0",
+      "dependencies": {
+        "@nolly/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.4",
+        "typescript": "^7.0.2",
+      },
+    },
     "linkedin-unfollow": {
       "name": "linkedin-unfollow",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@nolly/core": "workspace:*",
       },
@@ -114,6 +125,8 @@
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+
+    "franime": ["franime@workspace:franime"],
 
     "linkedin-unfollow": ["linkedin-unfollow@workspace:linkedin-unfollow"],
 

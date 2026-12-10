@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "anime_id": 13209,
+  "title": "Black Clover",
+  "episode_count": 170,
+  "updated_at": "2026-12-10",
+  "default_type": "manga_canon",
+  "episode_types": {
+    "filler": ["29", "66", "68", "82", "123-125", "131", "134-135", "142-149"],
+    "mixed": ["2", "8-9", "12", "30", "69", "102"],
+    "anime_canon": ["3", "13", "55-56", "130", "132-133", "136-141", "150-157"]
+  },
+  "segments": {},
+  "timestamps": {
+    "defaults": {},
+    "episodes": {}
+  },
+  "best_players": {
+    "vf": [
+      { "host": "uqload", "rank": 1, "quality": "720p", "note": "Best quality, ads", "confidence": "estimate" },
+      { "host": "sibnet", "rank": 2, "quality": "720p", "note": "Stable", "confidence": "estimate" },
+      { "host": "vidmoly", "rank": 3, "quality": "480p", "note": "Last resort", "confidence": "estimate" },
+      { "host": "filemoon", "rank": 4, "quality": "720p", "note": "Stable, no ads", "confidence": "estimate" }
+    ],
+    "vostfr": [
+      { "host": "uqload", "rank": 1, "quality": "720p", "note": "Best quality, ads", "confidence": "estimate" },
+      { "host": "sibnet", "rank": 2, "quality": "720p", "note": "Stable", "confidence": "estimate" },
+      { "host": "vidmoly", "rank": 3, "quality": "480p", "note": "Last resort", "confidence": "estimate" },
+      { "host": "filemoon", "rank": 4, "quality": "720p", "note": "Stable, no ads", "confidence": "estimate" }
+    ]
+  }
+}
