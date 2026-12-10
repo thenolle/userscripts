@@ -21,6 +21,7 @@ export class Bridge {
 	private frameSrc = ''
 	private config: PlayerConfig | null = null
 	private state: PlayerSnapshot = EMPTY
+	private reviewDone: { start: number; end: number } | null = null
 
 	constructor(
 		private readonly logger: Logger,
@@ -52,6 +53,20 @@ export class Bridge {
 		if (iframe && this.ready) this.post(iframe, { type: 'SEEK', time })
 	}
 
+	review(start: number, end: number): void {
+		const iframe = this.frame()
+		this.reviewDone = null
+		if (iframe && this.ready) this.post(iframe, { type: 'REVIEW', start, end })
+	}
+
+	reviewed(): { start: number; end: number } | null {
+		return this.reviewDone
+	}
+
+	clearReview(): void {
+		this.reviewDone = null
+	}
+
 	private frame(): HTMLIFrameElement | null {
 		return document.querySelector<HTMLIFrameElement>(CONFIG.playerFrameSelector)
 	}
@@ -61,6 +76,7 @@ export class Bridge {
 		this.nonce = createNonce()
 		this.ready = false
 		this.state = EMPTY
+		this.reviewDone = null
 	}
 
 	private post(iframe: HTMLIFrameElement, message: ParentMessage): void {
@@ -99,6 +115,8 @@ export class Bridge {
 		} else if (message.type === 'TIME') {
 			this.ready = true
 			this.state = { connected: true, time: message.time, duration: message.duration, paused: message.paused, ended: message.ended, updatedAt: Date.now() }
+		} else if (message.type === 'REVIEWED') {
+			this.reviewDone = { start: message.start, end: message.end }
 		} else if (message.type === 'HIDE') {
 			this.onHide(message.id)
 		} else {

@@ -5,10 +5,11 @@ import { Database, nextEpisode } from './database'
 import { navigateToEpisode } from './navigation'
 import { lastSelectEpisode, readPage, type PageState } from './page'
 import { collectSegments } from './segments'
-import { DEFAULT_PREFS, DEFAULT_SETTINGS, type PlayerPrefs, type Settings } from './settings'
-import type { AnimeData, Lang, Submission, Segment } from './types/db'
+import { DEFAULT_SETTINGS, type PlayerPrefs, type Settings } from './settings'
+import { CONFIG } from './config'
+import type { AnimeData, Lang, Submission, Segment, EpisodeType } from './types/db'
 import { addReaction, createIssue, listPending, type PendingItem } from './github'
-import { validateNewAnime, validateSubmission } from './validation'
+import { validateNewAnime, validateSubmission, fingerprint } from './validation'
 
 export type DataStatus = 'idle' | 'loading' | 'ready' | 'missing'
 
@@ -29,7 +30,11 @@ export class Session {
 	readonly bridge: Bridge
 	readonly database: Database
 	private readonly settingsBucket: Bucket<Partial<Settings>>
-	private readonly prefsBucket: Bucket<PlayerPrefs>
+	private readonly prefsBucket: Bucket<Record<string, string[]>>
+	private readonly fillerBucket: Bucket<Record<string, EpisodeType>>
+	private readonly sentBucket: Bucket<{ at: number[]; prints: string[] }>
+	private merged: AnimeData | null = null
+	private mergedKey = ''
 	private readonly localBucket: Bucket<Record<string, Segment[]>>
 	private readonly hiddenBucket: Bucket<string[]>
 	private loadedId: number | null = null
@@ -39,7 +44,9 @@ export class Session {
 
 	constructor(private readonly context: ScriptContext) {
 		this.settingsBucket = context.storage.bucket<Partial<Settings>>('settings', {})
-		this.prefsBucket = context.storage.bucket<PlayerPrefs>('player-prefs', DEFAULT_PREFS)
+		this.prefsBucket = context.storage.bucket<Record<string, string[]>>('player-prefs-v2', {})
+		this.fillerBucket = context.storage.bucket<Record<string, EpisodeType>>('local-fillers', {})
+		this.sentBucket = context.storage.bucket<{ at: number[]; prints: string[] }>('sent-log', { at: [], prints: [] })
 		this.localBucket = context.storage.bucket<Record<string, Segment[]>>('local-segments', {})
 		this.hiddenBucket = context.storage.bucket<string[]>('hidden-segments', [])
 		this.database = new Database(context.storage, context.logger, () => this.settings().ttlHours * 3_600_000)
@@ -72,16 +79,39 @@ export class Session {
 		this.context.requestUpdate()
 	}
 
-	prefs(): PlayerPrefs {
-		return this.prefsBucket.get()
+	prefs(animeId: number): PlayerPrefs {
+		const all = this.prefsBucket.get()
+		return { vf: all[`${animeId}:vf`] ?? [], vostfr: all[`${animeId}:vostfr`] ?? [] }
 	}
 
-	rememberPlayer(lang: Lang, host: string): void {
-		this.prefsBucket.update((current) => (lang === 'vf' ? { ...current, vf: pushFront(current.vf, host) } : { ...current, vostfr: pushFront(current.vostfr, host) }))
+	rememberPlayer(animeId: number, lang: Lang, host: string): void {
+		const key = `${animeId}:${lang}`
+		this.prefsBucket.update((all) => ({ ...all, [key]: pushFront(all[key] ?? [], host) }))
+		this.context.requestUpdate()
+	}
+
+	addLocalFiller(animeId: number, episode: number, type: EpisodeType): void {
+		this.fillerBucket.update((all) => ({ ...all, [`${animeId}:${episode}`]: type }))
+		this.context.requestUpdate()
 	}
 
 	data(): AnimeData | null {
-		return this.current
+		const base = this.current
+		if (!base) return null
+		const prefix = `${base.animeId}:`
+		const entries = Object.entries(this.fillerBucket.get()).filter(([key]) => key.startsWith(prefix))
+		if (!entries.length) return base
+		const key = `${base.animeId}|${JSON.stringify(entries)}`
+		if (this.merged && this.mergedKey === key) return this.merged
+		const types = new Map(base.types)
+		for (const [entryKey, type] of entries) {
+			const episode = Number(entryKey.slice(prefix.length))
+			if (type === base.defaultType) types.delete(episode)
+			else types.set(episode, type)
+		}
+		this.merged = { ...base, types }
+		this.mergedKey = key
+		return this.merged
 	}
 
 	status(): DataStatus {
@@ -112,8 +142,8 @@ export class Session {
 	nextTarget(skipFillers: boolean): number | null {
 		const episode = readPage()?.episode ?? null
 		if (episode === null) return null
-		const last = this.current?.episodeCount ?? lastSelectEpisode() ?? episode
-		return nextEpisode(this.current, episode, skipFillers, last)
+		const last = this.data()?.episodeCount ?? lastSelectEpisode() ?? episode
+		return nextEpisode(this.data(), episode, skipFillers, last)
 	}
 
 	goNext(skipFillers: boolean): boolean {
@@ -134,7 +164,19 @@ export class Session {
 		this.context.storage.set('github-token', value.trim())
 	}
 
+	private gate(submission: Submission): string | null {
+		const log = this.sentBucket.get()
+		const now = Date.now()
+		const recent = log.at.filter((time) => now - time < 86_400_000)
+		if (now - (recent.at(-1) ?? 0) < CONFIG.minSubmitGapMs) return 'Please wait a few seconds between submissions.'
+		if (recent.length >= CONFIG.maxSubmitsPerDay) return 'Daily submission limit reached. Try again tomorrow.'
+		if (log.prints.includes(fingerprint(submission))) return 'You already sent this submission.'
+		return null
+	}
+
 	async submit(submission: Submission): Promise<SubmitResult> {
+		const blocked = this.gate(submission)
+		if (blocked) return { ok: false, message: blocked }
 		const newAnime = this.state === 'missing' ? validateNewAnime(submission) : []
 		if (newAnime.length) return { ok: false, message: newAnime.join(' ') }
 		const token = this.token()
@@ -171,7 +213,11 @@ export class Session {
 	}
 
 	private afterSubmit(submission: Submission): void {
-		if (submission.type === 'best_player') this.rememberPlayer(submission.lang, submission.data.host)
+		if (submission.type === 'best_player') this.rememberPlayer(submission.anime_id, submission.lang, submission.data.host)
+		this.sentBucket.update((log) => ({
+			at: [...log.at.filter((time) => Date.now() - time < 86_400_000), Date.now()].slice(-100),
+			prints: [...log.prints, fingerprint(submission)].slice(-300)
+		}))
 	}
 
 	private async fetch(id: number, force: boolean): Promise<void> {

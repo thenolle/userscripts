@@ -6,7 +6,6 @@ export interface Settings {
 	readonly badgeSelect: boolean
 	readonly showBanner: boolean
 	readonly autoSwitchPlayer: boolean
-	readonly preferLocalPlayer: boolean
 	readonly modes: Readonly<Record<SegmentCategory, SegmentMode>>
 	readonly autoNext: boolean
 	readonly autoSkipFillers: boolean
@@ -20,7 +19,6 @@ export const DEFAULT_SETTINGS: Settings = {
 	badgeSelect: true,
 	showBanner: true,
 	autoSwitchPlayer: false,
-	preferLocalPlayer: false,
 	modes: DEFAULT_MODES,
 	autoNext: true,
 	autoSkipFillers: false,

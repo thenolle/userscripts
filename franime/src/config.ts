@@ -9,5 +9,7 @@ export const CONFIG = {
 	countdownSeconds: 5,
 	issueTemplate: 'anime-data-submission.yml',
 	maxIssueUrlLength: 7_500,
-	maxSourceUrlLength: 300
+	maxSourceUrlLength: 300,
+	minSubmitGapMs: 20_000,
+	maxSubmitsPerDay: 20,
 } as const

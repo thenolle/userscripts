@@ -9,6 +9,8 @@ export interface PendingItem {
 	readonly summary: string
 	readonly up: number
 	readonly down: number
+	readonly episode: number
+	readonly start: number | null
 }
 
 const headers = (token: string, json = false): Record<string, string> => ({
@@ -70,8 +72,10 @@ export const listPending = async (token: string, animeId: number): Promise<Pendi
 		const payload = payloadOf(String(issue['body'] ?? ''))
 		if (typeof number !== 'number' || !isRecord(payload) || payload['anime_id'] !== animeId) continue
 		const reactions: Record<string, unknown> = isRecord(issue['reactions']) ? issue['reactions'] : {}
-		out.push({ number, summary: describe(payload), up: Number(reactions['+1'] ?? 0), down: Number(reactions['-1'] ?? 0) })
+		const data: Record<string, unknown> = isRecord(payload['data']) ? payload['data'] : {}
+		out.push({ number, summary: describe(payload), up: Number(reactions['+1'] ?? 0), down: Number(reactions['-1'] ?? 0), episode: Number(payload['episode']), start: typeof data['start'] === 'number' ? data['start'] : null })
 	}
+	out.sort((a, b) => a.episode - b.episode || a.number - b.number)
 	return out
 }
 
