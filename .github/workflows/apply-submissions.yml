@@ -49,8 +49,9 @@ jobs:
           PR_URL: ${{ steps.pr.outputs.url }}
         run: |
           gh label create data-applied --color 5319E7 --description "Applied to the database" --force
-          jq -r '.[] | "\(.number)\t\(.message)"' applied.json | while IFS=$'\t' read -r number message; do
+          gh label create data-superseded --color CFD3D7 --description "Another submission won" --force
+          jq -r '.[] | "\(.number)\t\(.status)\t\(.message)"' applied.json | while IFS=$'\t' read -r number status message; do
             gh issue comment "$number" --body "$message See $PR_URL."
-            gh issue edit "$number" --add-label data-applied
+            gh issue edit "$number" --add-label "data-$status"
             gh issue close "$number" --reason completed
           done

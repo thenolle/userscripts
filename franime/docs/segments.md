@@ -36,15 +36,18 @@ If nothing has been approved for a series yet, nothing is skipped.
 
 Open **FRAnime+**, then **Contribute**.
 
-1. Play the episode and press **Set Start** and **Set End**, or type seconds by hand. **Video end** is useful for outros. **Preview** jumps to two seconds before the start.
+1. Play the episode and press **Set Start** and **Set End**, or type seconds by hand. **Preview** jumps to two seconds before the start.
 2. **Save locally** applies the segment on your device right away.
-3. **Submit to community** sends it for approval. With a GitHub token saved in Settings it creates the issue directly. Without one, it opens a pre-filled issue in a new tab and you press **Submit new issue**.
+3. **Review** makes the player jump to three seconds before the start, skip the segment as a viewer would, play three seconds past the end, and pause. Check that it skipped the whole segment and nothing else, then confirm. Changing the times cancels the review.
+4. **Submit to community** only unlocks after a passed review. A submitted segment also applies on your device immediately.
+
+Each category has a duration range, for example intros last 10 to 200 seconds.
 
 ## Voting
 
-- **Pending community submissions** lists open submissions for the current anime, with 👍 and 👎 buttons. They react on the GitHub issue, which needs a token.
-- A submission is applied automatically once its net approvals from people other than the author reach the threshold in `franime/scripts/policy.ts` (three by default).
-- In the segment list, 👍 and 👎 on an existing segment send a vote. Votes are counted automatically, one per GitHub account. A segment at net −2 votes or lower is dropped, and when segments of one category overlap, the one with more votes wins.
+- **Pending community submissions** lists open submissions for the current anime. Use **Preview** to watch one on the current episode, then 👍 or 👎.
+- Several people can submit the same segment. Submissions for the same episode and category compete. When one reaches five net approvals, the one with the most approvals is applied and the others are closed. A later submission can replace an applied segment only if it has more approvals than that segment has votes.
+- In the segment list, 👍 and 👎 on an existing segment send a vote. A segment at net −2 votes or lower is dropped.
 - **Hide** removes a segment on your device only.
 
 ## Database format

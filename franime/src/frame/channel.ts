@@ -13,6 +13,7 @@ export interface ChannelHandlers {
 	readonly onPing: () => void
 	readonly onConfig: (config: PlayerConfig) => void
 	readonly onSeek: (time: number) => void
+	readonly onReview: (start: number, end: number) => void
 }
 
 export class FrameChannel {
@@ -45,7 +46,8 @@ export class FrameChannel {
 		}
 		if (data.nonce !== this.nonce) return
 		if (message.type === 'CONFIG') this.handlers.onConfig(message.config)
-		else this.handlers.onSeek(message.time)
+		else if (message.type === 'SEEK') this.handlers.onSeek(message.time)
+		else this.handlers.onReview(message.start, message.end)
 	}
 
 	private readonly onMessage = (event: MessageEvent): void => {

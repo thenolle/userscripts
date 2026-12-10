@@ -27,11 +27,10 @@ export const readCurrentHost = (): string | null => {
 
 export const listOptions = (): HTMLElement[] => queryAll<HTMLElement>('[role="listbox"] [role="option"]')
 
-export const recommend = (available: readonly string[] | null, lang: Lang, data: AnimeData | null, prefs: PlayerPrefs, preferLocal: boolean): Recommendation | null => {
+export const recommend = (available: readonly string[] | null, lang: Lang, data: AnimeData | null, prefs: PlayerPrefs): Recommendation | null => {
 	const community = (data?.players[lang] ?? []).map(
 		(entry): Recommendation => ({ host: entry.host, source: 'community', reason: [`#${entry.rank}`, entry.quality, entry.note].filter((part) => part !== '').join(' · ') })
 	)
 	const local = prefs[lang].map((host): Recommendation => ({ host, source: 'local', reason: 'Your pick' }))
-	const ordered = preferLocal ? [...local, ...community] : [...community, ...local]
-	return ordered.find((entry) => available === null || available.includes(entry.host)) ?? null
+	return [...local, ...community].find((entry) => available === null || available.includes(entry.host)) ?? null
 }

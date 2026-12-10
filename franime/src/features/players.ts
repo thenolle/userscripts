@@ -57,7 +57,7 @@ export class PlayerFeature extends Feature {
 		const current = hostId(button.textContent ?? '')
 		const open = listOptions()
 		if (open.length) this.available.set(key, open.map((option) => hostId(option.textContent ?? '')))
-		const rec = recommend(this.available.get(key) ?? null, page.lang, this.session.data(), this.session.prefs(), settings.preferLocalPlayer)
+		const rec = recommend(this.available.get(key) ?? null, page.lang, this.session.data(), this.session.prefs(page.animeId))
 		this.rec = rec
 		for (const option of open) {
 			const isBest = rec !== null && hostId(option.textContent ?? '') === rec.host
@@ -131,7 +131,7 @@ export class PlayerFeature extends Feature {
 			const hosts = options.map((option) => hostId(option.textContent ?? ''))
 			if (!hosts.length) return
 			this.available.set(key, hosts)
-			const rec = recommend(hosts, page.lang, this.session.data(), this.session.prefs(), this.session.settings().preferLocalPlayer)
+			const rec = recommend(hosts, page.lang, this.session.data(), this.session.prefs(page.animeId))
 			const target = rec ? options.find((option) => hostId(option.textContent ?? '') === rec.host) : undefined
 			if (target && rec && rec.host !== hostId(button.textContent ?? '')) await humanClick(target)
 			else await this.closeList(button)

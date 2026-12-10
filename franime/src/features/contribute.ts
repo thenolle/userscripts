@@ -41,6 +41,13 @@ export class ContributeFeature extends Feature {
 			},
 			hideSegment: (id) => session.hideSegment(id),
 			seek: (time) => session.bridge.seek(time),
+			review: (start, end) => session.bridge.review(start, end),
+			reviewed: () => session.bridge.reviewed(),
+			clearReview: () => session.bridge.clearReview(),
+			addLocalFiller: (type) => {
+				const page = readPage()
+				if (page && page.episode !== null) session.addLocalFiller(page.animeId, page.episode, type)
+			},
 		})
 	}
 

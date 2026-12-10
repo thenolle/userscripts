@@ -29,13 +29,21 @@ The database lives in `franime/db/` and is fetched by the script from the `maste
 
 1. A submission becomes an issue, either through the panel with a token or through the issue form.
 2. **Validate anime data** checks the payload, labels the issue `data-valid` or `data-invalid`, and comments with the result. Editing a validated issue adds `data-edited`, which blocks automatic apply.
-3. **Apply approved submissions** runs every 30 minutes. Content submissions, and any submission that creates an anime or extends its episode count, need the configured number of net 👍 from other people. It applies changes in memory, validates them, re-derives series-wide segment defaults, opens a pull request and tries to merge it. The issues are then commented on, labeled `data-applied` and closed.
+3. **Apply approved submissions** runs every 30 minutes. Content submissions, and any submission that creates an anime or extends its episode count, need five net 👍 from other people, counting only accounts at least seven days old. It applies changes in memory, validates them, re-derives series-wide segment defaults, opens a pull request and tries to merge it. The issues are then commented on, labeled `data-applied` and closed.
 
 ## New anime and longer series
 
 Every submission carries the anime id, title, slug and episode count it was made from. If the anime is not in the database yet, the first approved submission creates `animes/<anime_id>.json`, its ledger and an `index.json` entry. A submission for an unknown anime always needs approval, even a vote, and it must include a `source_url` containing the same `anime_id`.
 
 If a submission declares more episodes than the database knows (an airing series), an approved submission raises the episode count by up to 50. The script reads the episode count from the episode picker on the page.
+
+## Spam protection
+
+- A GitHub account must be at least three days old to submit, and can have at most ten open submissions. Maintainers are exempt.
+- Submissions that duplicate an open one, or something already in the database, are rejected with a link to the original.
+- The userscript also waits 20 seconds between submissions, allows 20 per day, and refuses to resend a submission you already sent.
+- Segment lengths are limited per category.
+- All thresholds live in `franime/scripts/policy.ts`.
 
 ## Maintainer controls
 

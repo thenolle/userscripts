@@ -5,7 +5,7 @@ import { episodeType } from '../database'
 import type { PageState } from '../page'
 import { SEGMENT_COLORS, SEGMENT_LABELS } from '../segments'
 import type { BooleanSettingKey, Settings } from '../settings'
-import { EPISODE_TYPES, QUALITIES, SEGMENT_CATEGORIES, SEGMENT_MODES, type AnimeData, type EpisodeType, type Segment, type SegmentCategory, type SegmentMode, type Submission } from '../types/db'
+import { EPISODE_TYPES, QUALITIES, SEGMENT_CATEGORIES, SEGMENT_MODES, SEGMENT_LIMITS, type AnimeData, type EpisodeType, type Segment, type SegmentCategory, type SegmentMode, type Submission } from '../types/db'
 import { CONTROLS_CSS, createShadow, type ShadowMount } from '../ui'
 import { formatClock } from '../util'
 import type { PendingItem } from '../github'
@@ -31,6 +31,10 @@ export interface ModalActions {
 	readonly addLocal: (segment: Segment) => void
 	readonly hideSegment: (id: string) => void
 	readonly seek: (time: number) => void
+	readonly review: (start: number, end: number) => void
+	readonly reviewed: () => { start: number; end: number } | null
+	readonly clearReview: () => void
+	readonly addLocalFiller: (type: EpisodeType) => void
 }
 
 interface Pane {
@@ -62,7 +66,6 @@ const BOOLEANS: readonly (readonly [BooleanSettingKey, string])[] = [
 	['badgeSelect', 'Badge episodes in the episode picker'],
 	['showBanner', 'Show the filler banner'],
 	['autoSwitchPlayer', 'Auto-select the best player'],
-	['preferLocalPlayer', 'Prefer my own picks over the community ranking'],
 	['autoNext', 'Auto-next with a cancellable countdown'],
 	['autoSkipFillers', 'Skip filler episodes when going to the next one']
 ]
@@ -181,15 +184,53 @@ export class Modal {
 			if (startInput.value.trim() !== '' && Number.isFinite(Number(startInput.value))) actions.seek(Math.max(0, Number(startInput.value) - 2))
 		})
 
-		const readSegment = (): Segment | null => {
+		const reviewRow = h('div', { class: 'row' })
+		reviewRow.hidden = true
+		let confirmed = ''
+		const keyOf = (): string => `${episode}|${category.value}|${Number(startInput.value)}|${Number(endInput.value)}`
+		const problem = (): string | null => {
 			const chosen = SEGMENT_CATEGORIES.find((id) => id === category.value)
 			const start = Number(startInput.value)
 			const end = Number(endInput.value)
-			if (!chosen || startInput.value.trim() === '' || endInput.value.trim() === '' || !Number.isFinite(start) || !Number.isFinite(end)) {
-				show('Set a start and an end first.')
+			if (!chosen || startInput.value.trim() === '' || endInput.value.trim() === '' || !Number.isFinite(start) || !Number.isFinite(end)) return 'Set a start and an end first.'
+			const limits = SEGMENT_LIMITS[chosen]
+			if (end - start < limits.min || end - start > limits.max) return `${SEGMENT_LABELS[chosen]} segments last ${limits.min}-${limits.max} seconds.`
+			return null
+		}
+		const review = h('button', { text: 'Review' })
+		review.addEventListener('click', () => {
+			const issue = problem()
+			if (issue) return show(issue)
+			if (!actions.snapshot().connected) return show('Connect the player first: it must play the segment so you can check it.')
+			confirmed = ''
+			actions.clearReview()
+			actions.review(Number(startInput.value), Number(endInput.value))
+			show('Reviewing: the player jumps to just before the start and skips the segment. Watch where it lands.')
+		})
+		const approve = h('button', { class: 'primary', text: '✔ It skipped correctly' })
+		approve.addEventListener('click', () => {
+			confirmed = keyOf()
+			actions.clearReview()
+			show('Review passed. You can submit this segment.')
+		})
+		const reject = h('button', { text: '✖ Not right' })
+		reject.addEventListener('click', () => {
+			confirmed = ''
+			actions.clearReview()
+			show('Adjust the start and end, then review again.')
+		})
+		reviewRow.append(h('span', { text: 'Did it skip the whole segment and nothing else?' }), approve, reject)
+		const submitButton = h('button', { class: 'primary', text: 'Submit to community' })
+		submitButton.disabled = true
+
+		const readSegment = (): Segment | null => {
+			const issue = problem()
+			const chosen = SEGMENT_CATEGORIES.find((id) => id === category.value)
+			if (issue || !chosen) {
+				show(issue ?? 'Pick a category.')
 				return null
 			}
-			return { id: newId(), category: chosen, start, end, votes: 0, source: 'local' }
+			return { id: newId(), category: chosen, start: Number(startInput.value), end: Number(endInput.value), votes: 0, source: 'local' }
 		}
 
 		const list = h('div', { class: 'pane' })
@@ -234,6 +275,7 @@ export class Modal {
 			show('Saved on this device. It applies right away.')
 		}
 		const submitSegment = (): void => {
+			if (confirmed !== keyOf()) return show('Review this segment before submitting it.')
 			const segment = readSegment()
 			if (!segment) return
 			const duration = actions.snapshot().duration
@@ -249,13 +291,14 @@ export class Modal {
 				}
 			)
 		}
+		submitButton.addEventListener('click', submitSegment)
 
 		const typeSelect = h('select', {}, ...EPISODE_TYPES.map((type) => h('option', { text: TYPE_LABELS[type], attrs: { value: type } })))
 		typeSelect.value = episodeType(actions.data(), episode) ?? 'manga_canon'
 		const submitFiller = (): void => {
 			const type = EPISODE_TYPES.find((candidate) => candidate === typeSelect.value)
 			if (!type) return show('Pick a type first.')
-			send({ ...base(), type: 'filler', data: { type } })
+			send({ ...base(), type: 'filler', data: { type } }, () => actions.addLocalFiller(type))
 		}
 
 		const hostInput = h('input', { attrs: { type: 'text', maxlength: '40', placeholder: 'uqload' } })
@@ -275,19 +318,23 @@ export class Modal {
 			pendingBox.replaceChildren(h('div', { class: 'muted', text: 'Loading…' }))
 			actions.pending(page.animeId).then(
 				(items) => {
-					pendingBox.replaceChildren(
-						...(items.length
-							? items.map((item) =>
-								h(
-									'div',
-									{ class: 'row' },
-									h('span', { text: `#${item.number} · ${item.summary} · 👍 ${item.up} · 👎 ${item.down}` }),
-									h('button', { text: '👍 Approve', on: { click: () => void actions.react(item.number, '+1').then(show) } }),
-									h('button', { text: '👎', on: { click: () => void actions.react(item.number, '-1').then(show) } })
-								)
-							)
-							: [h('div', { class: 'muted', text: 'Nothing pending for this anime.' })])
-					)
+					pendingBox.replaceChildren(...(items.length ? items.map((item) =>
+						h(
+							'div',
+							{ class: 'row' },
+							h('span', { text: `#${item.number} · ${item.summary} · 👍 ${item.up} · 👎 ${item.down}` }),
+							h('button', {
+								text: 'Preview',
+								on: {
+									click: () => {
+										if (item.start !== null && item.episode === episode) actions.seek(Math.max(0, item.start - 2))
+									}
+								}
+							}),
+							h('button', { text: '👍 Approve', on: { click: () => void actions.react(item.number, '+1').then(show) } }),
+							h('button', { text: '👎', on: { click: () => void actions.react(item.number, '-1').then(show) } })
+						)
+					) : [h('div', { class: 'muted', text: 'Nothing pending for this anime.' })]))
 				},
 				(error: unknown) => {
 					pendingBox.replaceChildren(h('div', { class: 'muted', text: `Could not load submissions (${error instanceof Error ? error.message : 'error'}).` }))
@@ -318,7 +365,9 @@ export class Modal {
 					preview,
 					h('button', { text: 'Save locally', on: { click: saveLocal } }),
 					h('button', { class: 'primary', text: 'Submit to community', on: { click: submitSegment } })
-				)
+				),
+				h('div', { class: 'row' }, preview, review, h('button', { text: 'Save locally', on: { click: saveLocal } }), submitButton),
+				reviewRow
 			),
 			h(
 				'fieldset',
@@ -338,9 +387,11 @@ export class Modal {
 
 		const tick = (): void => {
 			const snapshot = actions.snapshot()
-			live.textContent = snapshot.connected
-				? `Player connected · ${formatClock(snapshot.time)} / ${formatClock(snapshot.duration)}${snapshot.paused ? ' (paused)' : ''}`
-				: 'Player not connected. You can still type timestamps by hand.'
+			live.textContent = snapshot.connected ? `Player connected · ${formatClock(snapshot.time)} / ${formatClock(snapshot.duration)}${snapshot.paused ? ' (paused)' : ''}` : 'Player not connected. You can still type timestamps by hand.'
+			const done = actions.reviewed()
+			const match = done !== null && Math.abs(done.start - Number(startInput.value)) < 0.05 && Math.abs(done.end - Number(endInput.value)) < 0.05
+			reviewRow.hidden = !match || confirmed === keyOf()
+			submitButton.disabled = confirmed !== keyOf()
 		}
 		return { element, tick }
 	}
