@@ -6,6 +6,7 @@
     "core/ai",
     "ai/perplexity",
     "ai/chatgpt",
-    "linkedin-unfollow"
+    "linkedin-unfollow",
+    "franime"
   ]
 }

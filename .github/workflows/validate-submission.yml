@@ -1,0 +1,69 @@
+name: Validate anime data
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  pull_request:
+    paths:
+      - "franime/db/**"
+      - "franime/src/validation.ts"
+      - "franime/src/types/db.ts"
+      - "franime/scripts/validate-submission.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-anime-data-${{ github.event.issue.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Validate database files
+        run: bun franime/scripts/validate-submission.ts db
+
+  submission:
+    if: github.event_name == 'issues' && (contains(github.event.issue.labels.*.name, 'anime-data') || startsWith(github.event.issue.title, '[Anime data]'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Label and lock edits
+        env:
+          ACTION: ${{ github.event.action }}
+          WAS_VALID: ${{ contains(github.event.issue.labels.*.name, 'data-valid') }}
+        run: |
+          gh label create anime-data --color 1D76DB --description "franime.fr community data" --force
+          gh label create data-edited --color FBCA04 --description "Edited after validation; needs maintainer approval" --force
+          gh issue edit "$ISSUE_NUMBER" --add-label anime-data
+          if [ "$ACTION" = "edited" ] && [ "$WAS_VALID" = "true" ]; then
+            gh issue edit "$ISSUE_NUMBER" --add-label data-edited
+          fi
+      - name: Validate payload
+        id: validate
+        run: bun franime/scripts/validate-submission.ts issue
+      - name: Report result
+        env:
+          VALID: ${{ steps.validate.outputs.valid }}
+        run: |
+          gh label create data-valid --color 0E8A16 --description "Submission passed validation" --force
+          gh label create data-invalid --color D93F0B --description "Submission failed validation" --force
+          if [ "$VALID" = "true" ]; then
+            gh issue edit "$ISSUE_NUMBER" --add-label data-valid --remove-label data-invalid || true
+          else
+            gh issue edit "$ISSUE_NUMBER" --add-label data-invalid --remove-label data-valid || true
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body-file validation-result.md --edit-last \
+            || gh issue comment "$ISSUE_NUMBER" --body-file validation-result.md

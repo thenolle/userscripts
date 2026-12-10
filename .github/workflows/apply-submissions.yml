@@ -1,0 +1,56 @@
+name: Apply approved submissions
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: apply-submissions
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Collect and apply
+        id: apply
+        run: bun franime/scripts/apply-submissions.ts
+      - name: Validate database
+        if: steps.apply.outputs.count != '0'
+        run: bun franime/scripts/validate-submission.ts db
+      - name: Open pull request and merge
+        if: steps.apply.outputs.count != '0'
+        id: pr
+        run: |
+          branch="data/apply-$(date +%Y%m%d-%H%M%S)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add franime/db
+          git commit -m "data(franime): apply approved submissions"
+          git push origin "$branch"
+          url=$(gh pr create --base master --head "$branch" --title "data(franime): apply approved submissions" --body-file applied.md)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          gh pr merge "$url" --squash --delete-branch || echo "Merge blocked; the pull request stays open for review."
+      - name: Report on issues
+        if: steps.apply.outputs.count != '0'
+        env:
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          gh label create data-applied --color 5319E7 --description "Applied to the database" --force
+          jq -r '.[] | "\(.number)\t\(.message)"' applied.json | while IFS=$'\t' read -r number message; do
+            gh issue comment "$number" --body "$message See $PR_URL."
+            gh issue edit "$number" --add-label data-applied
+            gh issue close "$number" --reason completed
+          done

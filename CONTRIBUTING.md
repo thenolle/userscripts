@@ -10,6 +10,7 @@ By submitting a pull request, issue attachment or prompt, you confirm that you w
 
 - **Bug reports and ideas:** use the issue forms.
 - **Community prompts:** use the "Prompt submission" form, or open a pull request that adds an entry to `ai/perplexity/prompts/library.json`. Both Better Perplexity and Better ChatGPT load that file.
+- - **Anime data (franime):** use **FRAnime+ → Contribute** in the userscript, or the "Anime data submission" form. React 👍 on a submission to approve it. Approved submissions are applied to `franime/db/` by a workflow. Pull requests that edit `franime/db/` directly are validated by the same workflow.
 - **Code:** open an issue first for anything larger than a small fix.
 
 ## Repository layout
